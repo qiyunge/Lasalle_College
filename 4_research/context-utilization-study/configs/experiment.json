@@ -1,0 +1,17 @@
+{
+  "backend": "api",
+  "seed": 42,
+  "lengths": [50,100,200,400],
+  "positions": ["beginning", "middle", "end"],
+  "repetitions": 100,
+  "output_dir": "results/latest",
+  "api": {
+    "model": "qwen-1.5b",
+    "base_url": "http://localhost:8000/v1",
+    "api_key_env": "OPENAI_API_KEY",
+    "temperature": 0,
+    "max_tokens": 64,
+    "timeout_seconds": 60,
+    "max_retries": 2
+  }
+}

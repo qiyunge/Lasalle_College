@@ -1,0 +1,35 @@
+{
+  "backend": "api",
+  "length_unit": "tokens",
+  "tokenizer": {
+    "kind": "huggingface",
+    "model": "Qwen/Qwen2.5-1.5B-Instruct"
+  },
+  "token_tolerance": 24,
+  "seed": 42,
+  "lengths": [
+    512,
+    1024,
+    2048,
+    3072,
+    4096,
+    6144,
+    8192,
+    12288,
+    16000
+  ],
+  "positions": [
+    "beginning",
+    "middle",
+    "end"
+  ],
+  "repetitions": 100,
+  "output_dir": "results/pilot-tokens",
+  "api": {
+    "model": "qwen-1.5b",
+    "base_url": "http://localhost:8000/v1",
+    "api_key_env": "OPENAI_API_KEY",
+    "temperature": 0,
+    "max_tokens": 64
+  }
+}

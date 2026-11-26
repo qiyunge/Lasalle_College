@@ -1,0 +1,150 @@
+\section{Experimental Implementation}
+The experiments use Qwen2.5-Instruct models served through a local vLLM OpenAI-compatible endpoint in Docker under WSL2, on an NVIDIA RTX 4070 with 8 GB of GPU memory. Synthetic prompts are calibrated against target token budgets. The initial record-count pilot encountered the configured 2048-token context limit; these rejected requests were infrastructure errors rather than evidence of retrieval failure. The subsequent token-length experiment completed 2700 requests without reported API errors.
+
+The 3B model required additional memory optimization. With FP16 weights, a 16384-token maximum sequence length and a GPU memory utilization setting of 0.80, vLLM reported 0.18 GiB of available KV cache against a requirement of 0.56 GiB. Switching the KV cache to FP8 enabled startup while retaining FP16 weights. A short arithmetic request verified endpoint availability, but did not establish long-context retrieval performance. Two subsequent 3B runs were recorded: a short-context run associated with the FP16 KV-cache configuration (maximum sequence length 5000), and a long-context run associated with the FP8 configuration (maximum sequence length 16384). These configuration associations should be verified against the saved run metadata. The intended decoding settings were temperature zero and a 64-token output limit. Requests exceeding the configured context limit are excluded from retrieval accuracy.
+
+\subsection{Response evaluation}
+The implemented retrieval-match rule is:
+\begin{verbatim}
+pattern = rf"(?<![A-Za-z0-9]){re.escape(expected)}(?![A-Za-z0-9])"
+return bool(re.search(pattern, response))
+\end{verbatim}
+This rule accepts explanatory text or repeated occurrences of the expected value, but may also accept responses containing multiple conflicting candidates. Therefore, reported accuracy measures presence of the correct value rather than strict answer-format compliance. A stricter metric can be computed from retained raw responses without repeating inference.
+
+\section{Experimental Results}
+\subsection{Qwen2.5-1.5B-Instruct baseline}
+The completed baseline contains nine target lengths, three positions and 100 trials per condition. Table~\ref{tab:baseline} reports the observed retrieval-match percentages and positional gaps in percentage points.
+\begin{table}[htbp]
+\centering
+\caption{Baseline retrieval accuracy (percent) and positional gap (percentage points).}
+\label{tab:baseline}
+\begin{tabular}{rrrrr}
+\toprule
+Tokens & Beginning & Middle & End & Gap \\
+\midrule
+512 & 52 & 78 & 57 & 26 \\
+1024 & 67 & 70 & 46 & 24 \\
+2048 & 68 & 94 & 36 & 58 \\
+3072 & 24 & 74 & 38 & 50 \\
+4096 & 25 & 79 & 33 & 54 \\
+6144 & 27 & 37 & 18 & 19 \\
+8192 & 34 & 84 & 37 & 50 \\
+12288 & 72 & 86 & 91 & 19 \\
+16000 & 93 & 92 & 74 & 19 \\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/baseline_accuracy.png}
+\caption{Retrieval accuracy across target context lengths and evidence positions.}
+\label{fig:baseline}
+\end{figure}
+
+Across the equally sized conditions, mean accuracy is 51.3\% for beginning, 77.1\% for middle and 47.8\% for end (58.7\% overall, rounded). Middle accuracy is highest at seven of nine lengths. The largest positional gap is 58 percentage points at 2048 tokens, while the smallest is 19 points at 12288 and 16000 tokens. Mean accuracy across positions decreases to 27.3\% at 6144 tokens and subsequently increases to 86.3\% at 16000 tokens.
+
+
+\subsection{Qwen2.5-3B-Instruct long-context evaluation}
+Table~\ref{tab:3b} presents the latest long-context run. No API errors were reported in these conditions. Mean accuracy is the arithmetic mean across the three positions.
+\begin{table}[htbp]
+\centering
+\caption{3B long-context retrieval accuracy (percent) and positional gap (percentage points).}
+\label{tab:3b}
+\begin{tabular}{rrrrrr}
+\toprule
+Tokens & Beginning & Middle & End & Mean & Gap \\
+\midrule
+512 & 34 & 22 & 21 & 25.7 & 13 \\
+1024 & 36 & 33 & 24 & 31.0 & 12 \\
+2048 & 55 & 80 & 52 & 62.3 & 28 \\
+4096 & 59 & 82 & 86 & 75.7 & 27 \\
+8192 & 65 & 72 & 84 & 73.7 & 19 \\
+16000 & 66 & 75 & 95 & 78.7 & 29 \\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.9\linewidth]{figures/3b_accuracy.png}
+\caption{Retrieval accuracy by position in the 3B long-context run.}
+\label{fig:3b_accuracy}
+\end{figure}
+
+Mean accuracy increases substantially between 512 and 4096 tokens, decreases slightly at 8192 tokens, and reaches 78.7\% at 16000 tokens. The highest-performing position changes from beginning at 512 and 1024 tokens to middle at 2048 tokens and end at the three longest tested lengths.
+
+\subsection{Cross-model comparison}
+Table~\ref{tab:crossmodel} compares mean accuracy at the six shared target lengths. The difference is calculated as 3B minus 1.5B in percentage points.
+\begin{table}[htbp]
+\centering
+\caption{Cross-model comparison at shared context lengths.}
+\label{tab:crossmodel}
+\begin{tabular}{rrrr}
+\toprule
+Tokens & 1.5B mean (\%) & 3B mean (\%) & Difference (pp) \\
+\midrule
+512 & 62.3 & 25.7 & -36.7 \\
+1024 & 61.0 & 31.0 & -30.0 \\
+2048 & 66.0 & 62.3 & -3.7 \\
+4096 & 45.7 & 75.7 & 30.0 \\
+8192 & 51.7 & 73.7 & 22.0 \\
+16000 & 86.3 & 78.7 & -7.7 \\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.9\linewidth]{figures/positional_gap.png}
+\caption{Positional accuracy gaps at shared target lengths.}
+\label{fig:positional_gap}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.9\linewidth]{figures/cross_model_accuracy.png}
+\caption{Mean retrieval accuracy at shared target lengths.}
+\label{fig:cross_model_accuracy}
+\end{figure}
+
+Across these shared lengths, the beginning, middle and end averages are respectively 56.5\%, 82.8\% and 47.2\% for the 1.5B model, compared with 52.5\%, 60.7\% and 60.3\% for the 3B model. The 1.5B model exhibits a pronounced middle-position advantage, whereas the 3B model exhibits an end-position advantage at longer lengths. Neither model consistently outperforms the other across the tested lengths.
+
+\subsection{Sensitivity to inference configuration}
+The additional short-context 3B run provides a preliminary comparison with the long-context configuration (Table~\ref{tab:precision}). All listed conditions completed without reported API errors.
+\begin{table}[htbp]
+\centering
+\caption{3B short-context run and comparison with the long-context run (percent).}
+\label{tab:precision}
+\begin{tabular}{rrrrrr}
+\toprule
+Tokens & Beginning & Middle & End & Short mean & Long mean \\
+\midrule
+512 & 35 & 4 & 8 & 15.7 & 25.7 \\
+1024 & 36 & 10 & 14 & 20.0 & 31.0 \\
+2048 & 29 & 41 & 31 & 33.7 & 62.3 \\
+4096 & 59 & 77 & 79 & 71.7 & 75.7 \\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.9\linewidth]{figures/configuration_comparison.png}
+\caption{Mean retrieval accuracy across the two 3B inference configurations.}
+\label{fig:configuration_comparison}
+\end{figure}
+
+The long-context run achieves higher mean accuracy at all four shared lengths. However, KV-cache precision and configured maximum sequence length differ between the associated configurations, and exact sample pairing has not been independently verified. The observed differences cannot therefore be attributed to KV-cache precision alone.
+
+\section{Discussion}
+\subsection{RQ1: Evidence position}
+The 1.5B baseline does not exhibit a consistent conventional lost-in-the-middle pattern: middle-position accuracy is highest at seven of nine lengths. The 3B long-context run instead favors the beginning at short lengths and the end at longer lengths. These observations indicate that positional performance profiles vary across the tested model and inference configurations. They do not establish a universal positional preference.
+
+\subsection{RQ2: Context length and position interaction}
+Both models exhibit non-monotonic mean accuracy across context lengths. In particular, the 3B long-context run improves markedly as the target length increases from 512 to 4096 tokens. The relative performance ordering of the models also reverses across lengths. These observations suggest that effective retrieval cannot be inferred from parameter count or nominal context capacity alone. They are descriptive associations, not evidence that increasing context length causally improves retrieval.
+
+Possible explanations include model-specific behavior, prompt structure, sample composition, token calibration and inference configuration. The unusually low short-context accuracy and high long-context accuracy motivate inspection of raw responses, actual server-reported token counts, target positions and prompt construction before drawing mechanistic conclusions.
+
+\section{Limitations and Future Work}
+The aggregate results are based on recorded experiment summaries rather than an independent audit of raw trial files. If the intended 100 trials per condition were maintained in both 3B runs, the three tabulated runs represent 5700 successful API requests across 57 conditions. This count excludes rejected requests and earlier pilots; it does not imply 5700 independent retrieval instances.
+
+Cross-model and cross-configuration comparisons require verification of identical prompts, expected answers, tokenizer compatibility, model versions and inference settings. A controlled precision comparison should hold maximum sequence length and other settings constant while varying only KV-cache precision. The same persisted dataset should be reused, with generation and inference timings recorded separately.
+
+The retrieval-match metric accepts a correct value embedded in explanatory text, including responses that may contain conflicting candidates. A stricter unique-answer metric should be computed from retained raw responses. Trial-level data are also required for paired comparisons and uncertainty estimates. Finally, the synthetic task does not independently manipulate distractor count or semantic interference (RQ3), and the findings should not be generalized directly to complex reasoning or agentic tasks.

@@ -44,15 +44,15 @@ Two independent variables are manipulated.
 
 \begin{itemize}
     \item \textbf{Evidence Position ($p$):}
-    The target record is inserted at five relative positions:
-    0\%, 25\%, 50\%, 75\%, and 100\%.
+    The target record is inserted at three relative positions:
+    beginning, middle, and end (approximately 0\%, 50\%, and 100\%).
     These positions are defined relative to the sequence
     of key--value records, excluding the fixed instructions
     and retrieval question.
 
     \item \textbf{Context Length ($L$):}
-    Four target context lengths are considered:
-    2K, 4K, 8K, and 16K tokens.
+    Nine target context lengths are considered:
+    512, 1024, 2048, 3072, 4096, 6144, 8192, 12288, and 16000 tokens.
     The actual token counts are verified using the tokenizer
     associated with each evaluated model.
 \end{itemize}
@@ -135,11 +135,10 @@ In this example, the record containing
 \texttt{C9M24} is the target evidence,
 while the remaining records serve as distractors.
 
-For each context length, the same set of distractor
-records is reused across positional conditions.
-The target record is inserted at different relative
-positions while preserving the relative order of
-distractor records.
+The intended matched design reuses distractor records across
+positional conditions and changes the target insertion position.
+Whether this pairing was preserved in the completed run requires
+verification against the generated prompts.
 
 As context length increases, additional distractor
 records are generated using the same baseline policy
@@ -178,9 +177,9 @@ The experiment follows five steps.
     \item \textbf{Evaluate responses.}
 
     Compare the model response against the expected
-    value using exact-match evaluation. Invalid,
-    missing, or incorrect answers are counted
-    as retrieval failures.
+    value using boundary-aware retrieval matching. A response is
+    successful if it contains the expected value without adjacent
+    ASCII alphanumeric characters. This is not strict exact match.
 
     \item \textbf{Repeat across conditions.}
 
@@ -225,9 +224,9 @@ and positional gaps across different context lengths.
 
 Results are visualized using accuracy-versus-position
 plots, with separate curves for each context length.
-Where the number of trials permits, confidence
-intervals are reported to indicate measurement
-uncertainty.
+The completed baseline reports descriptive accuracy and positional gaps.
+Formal uncertainty estimates and paired comparisons are reserved for
+analysis of trial-level data.
 
 \subsection{Reproducibility and Limitations}
 \label{subsec:limitations}
